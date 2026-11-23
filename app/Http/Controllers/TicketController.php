@@ -385,8 +385,8 @@ class TicketController extends Controller
             try {
                 $request->validate([
                     'ticket_type'                => 'required|string|max:255',
-                    'type_equipment_or_machine'  => 'required|string|max:255',
-                    'equipment_or_machine_brand' => 'required|string|max:255',
+                    'type_equipment_or_machine'  => 'nullable|string|max:255',
+                    'equipment_or_machine_brand' => 'nullable|string|max:255',
                     'serial_number'              => 'required|string|max:255',
                     'concern_description'        => 'required|string|max:255',
                     'file'                       => 'nullable|file|mimes:jpg,jpeg,png,pdf',
@@ -446,8 +446,8 @@ class TicketController extends Controller
             $request->validate([
                 'type_of_concern' => 'required|string|max:255',
                 'branch_id' => 'nullable|exists:clinics,id',
-                'equipment_or_machine' => 'required|string|max:255',
-                'equipment_or_machine_brand' => 'required|string|max:255',
+                'equipment_or_machine' => 'nullable|string|max:255',
+                'equipment_or_machine_brand' => 'nullable|string|max:255',
                 'serial_number' => 'required|string|max:255',
                 'concern_description' => 'required|string|max:255',
                 'email' => 'required|email|max:255',
