@@ -260,10 +260,6 @@
     </div>
 
     <!-- Assign Modal -->
-    <!-- NOTE: modal-body is currently empty but JS (#saveAssign, assignBtn) expects
-         a #ticket_id hidden input and a #assigned_user <select>. This modal is
-         referenced/used, just not fully built out yet — see chat notes. -->
-    <div class="modal fade" id="assignModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
 
@@ -543,11 +539,29 @@ $('#saveAssign').on('click', function(e) {
     });
 });
 
+    $(document).on('click', '.completeBtn', function () {
+        const ticketId = $(this).data('id');
+
+        if (!confirm('Mark as complete and send this ticket to the Sir jorge?')) return;
+
+        $.ajax({
+            url: "{{ route('ticket.complete', ':id') }}".replace(':id', ticketId),
+            type: 'POST',
+            data: { _token: $('meta[name="csrf-token"]').attr('content') },
+            success: function () {
+                table.ajax.reload(null, false);
+            },
+            error: function (xhr) {
+                alert(xhr.responseJSON?.message ?? 'Failed to complete ticket.');
+            }
+        });
+    });
+
 const routeMap = {
-    'GAOC - Maintenance IR Form':       "{{ route('ticket.gaoc') }}",
-    'Novodental - Maintenance IR Form': "{{ route('ticket.novo') }}",
-    'GSS - Maintenance IR Form':        "{{ route('ticket.gss') }}",
-    'GGC Offices - Maintenance IR Form': "{{ route('ticket.gcc') }}",
+    'GAOC - Maintenance IR Form':           "{{ route('ticket.gaoc') }}",
+    'Novodental - Maintenance IR Form':     "{{ route('ticket.novo') }}",
+    'GSS - Maintenance IR Form':            "{{ route('ticket.gss') }}",
+    'GGC Offices - Maintenance IR Form':    "{{ route('ticket.gcc') }}",
 };
 
 document.getElementById('ticketForm').addEventListener('submit', function(e) {
@@ -750,36 +764,38 @@ $(document).ready(function () {
                         `;
                     }
 
-                    // Pending -> Approval with remarks
-                    if (row.status === 'Pending') {
-                        return `
-                            <button class="btn btn-sm btn-warning updateStatusBtn"
-                                    data-id="${data}"
-                                    data-status="For Approval">
-                                For Approval
-                            </button>
-                        `;
-                    }
+                // Pending -> For Approval (with remarks) / Complete (purchasing only)
+                // Pending
+        if (row.status === 'Pending') {
 
-                    // FDO only can finish
-                    if (row.status === 'For Approval') {
+            // Purchasing: Complete only (no For Approval)
+            if (userRole === 'purchasing') {
+                return `
+                    <button class="btn btn-sm btn-primary completeBtn"
+                            data-id="${data}">
+                        Complete
+                    </button>
+                `;
+            }
 
-                        if (userRole === 'fdo') {
-                            return `
-                                <button class="btn btn-sm btn-success updateStatusBtn"
-                                        data-id="${data}"
-                                        data-status="Done">
-                                    Done
-                                </button>
-                            `;
-                        }
+            // Superadmin: no action button
+            if (userRole === 'superadmin') {
+                return `
+                    <span class="badge bg-secondary">
+                        Pending
+                    </span>
+                `;
+            }
 
-                        return `
-                            <span class="badge bg-info">
-                                Waiting for FDO
-                            </span>
-                        `;
-                    }
+            // Everyone else: For Approval only
+            return `
+                <button class="btn btn-sm btn-warning updateStatusBtn"
+                        data-id="${data}"
+                        data-status="For Approval">
+                    For Approval
+                </button>
+            `;
+        }
 
                     return '-';
                 }

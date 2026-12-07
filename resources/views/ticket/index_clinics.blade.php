@@ -460,36 +460,48 @@ $(function () {
                      style="object-fit:cover; border-radius:5px; cursor:pointer;">`;
     };
 
-const renderActions = (id, type, row) => {
-    if (userRole === 'Maintenance') return '';
+    const renderActions = (id, type, row) => {
+        if (userRole === 'Maintenance') return '';
 
-    if (row.status === 'Done') {
-        const resolvedName = users.find(u => u.id === row.resolved_by)?.name ?? '—';
-        return `<div class="text-success"><small>Resolved by ${esc(resolvedName)}</small></div>`;
-    }
+        if (row.status === 'Done') {
+            const resolvedName = users.find(u => u.id === row.resolved_by)?.name ?? '—';
+            return `<div class="text-success"><small>Resolved by ${esc(resolvedName)}</small></div>`;
+        }
 
-    const canEditDelete = ['fdo', 'superadmin'].includes(userRole);
-    if (!canEditDelete) return '';
+        const canEditDelete = ['fdo', 'superadmin'].includes(userRole);
+        if (!canEditDelete) return '';
 
-    let doneButton = '';
-    if (userRole === 'fdo' && row.status === 'For Approval') {
-        const assignedUserName = row.assignees?.[0]?.name ?? '';
-        doneButton = `
-            <button class="btn btn-sm btn-success updateStatusBtn"
-                    data-id="${id}"
-                    data-status="Done"
-                    data-assigned-user="${esc(assignedUserName)}">
-                Done
-            </button>`;
-    }
+        const isForApproval = row.status === 'For Approval';
 
-    return `
-        <div class="d-flex gap-2">
-            ${doneButton}
-            <button class="btn btn-sm btn-info openEditModal" data-id="${id}">Edit</button>
-            <button class="btn btn-sm btn-danger deleteTicket" data-id="${id}">Delete</button>
-        </div>`;
-};
+        let doneButton = '';
+        if (userRole === 'fdo' && isForApproval) {
+            const assignedUserName = row.assignees?.[0]?.name ?? '';
+            doneButton = `
+                <button class="btn btn-sm btn-success updateStatusBtn"
+                        data-id="${id}"
+                        data-status="Done"
+                        data-assigned-user="${esc(assignedUserName)}">
+                    Done
+                </button>`;
+        }
+
+        // Edit/Delete hidden while the ticket is For Approval
+        let editDeleteButtons = '';
+        if (!isForApproval) {
+            editDeleteButtons = `
+                <button class="btn btn-sm btn-info openEditModal" data-id="${id}">Edit</button>
+                <button class="btn btn-sm btn-danger deleteTicket" data-id="${id}">Delete</button>`;
+        }
+
+        // Nothing to show (e.g. superadmin viewing a For Approval ticket)
+        if (!doneButton && !editDeleteButtons) return '-';
+
+        return `
+            <div class="d-flex gap-2">
+                ${doneButton}
+                ${editDeleteButtons}
+            </div>`;
+    };
 
     const table = $('#ticketTable').DataTable({
         processing: true,

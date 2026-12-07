@@ -126,7 +126,7 @@
     </div>
 
         <!-- Status -->
-    <div class="mb-3">
+    {{-- <div class="mb-3">
         <label for="status" class="form-label">
             Status <span class="text-danger">*</span>
         </label>
@@ -141,7 +141,7 @@
         @error('status')
             <div class="alert alert-danger mt-2">{{ $message }}</div>
         @enderror
-    </div>
+    </div> --}}
 
     
     <!-- File -->
@@ -221,6 +221,7 @@ function previewFile(event) {
 
             success: function(response){
                 alert('Ticket updated successfully!');
+                location.reload();
                 $('#formModalCreate').modal('hide');
             },
 

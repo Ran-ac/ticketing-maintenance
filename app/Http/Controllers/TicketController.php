@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Models\TicketLog;
 use App\Models\ticketAssigned;
 use Illuminate\Support\Facades\Storage;
+use App\Models\TicketHistory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -220,40 +222,56 @@ class TicketController extends Controller
         }
 
 
-        public function taskAssign(Request $request)
-        {
-            $validated = $request->validate([
-                'ticket_id' => 'required|exists:ticket,id',
-                'user_ids' => 'required|array',
-                'user_ids.*' => 'exists:users,id'
-            ]);
+    public function taskAssign(Request $request)
+    {
+        $validated = $request->validate([
+            'ticket_id'  => 'required|exists:ticket,id',
+            'user_ids'   => 'required|array',
+            'user_ids.*' => 'exists:users,id'
+        ]);
 
-            try {
-                $ticket = Ticket::find($validated['ticket_id']);
-                
-                // Sync with timestamps
-                $syncData = [];
-                foreach ($validated['user_ids'] as $userId) {
-                    $syncData[$userId] = [
-                        'assigned_at' => now(),
-                        'created_at' => now(),
-                        'updated_at' => now()
-                    ];
-                }
-                
-                $ticket->assignees()->sync($syncData);
-                
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Users assigned successfully'
-                ]);
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $e->getMessage()
-                ], 500);
+        try {
+            $ticket = Ticket::with('assignees')->findOrFail($validated['ticket_id']);
+
+            $newUsers = User::whereIn('id', $validated['user_ids'])->get(['id', 'name', 'role']);
+
+            $oldAssignees  = $ticket->assignees->pluck('name')->join(', ') ?: 'Unassigned';
+            $newAssignees  = $newUsers->pluck('name')->join(', ');
+            $toPurchasing  = $newUsers->contains('role', 'purchasing');
+
+            $syncData = [];
+            foreach ($newUsers as $u) {
+                $syncData[$u->id] = [
+                    'assigned_at' => now(),
+                    'created_at'  => now(),
+                    'updated_at'  => now(),
+                ];
             }
+
+            DB::transaction(function () use ($ticket, $syncData, $oldAssignees, $newAssignees, $toPurchasing) {
+                $ticket->assignees()->sync($syncData);
+
+                TicketLog::create([
+                    'ticket_id' => $ticket->id,
+                    'user_id'   => auth()->id(),
+                    'action'    => $toPurchasing ? 'sent_to_purchasing' : 'assigned',
+                    'old_value' => $oldAssignees,
+                    'new_value' => $newAssignees,
+                    'remarks'   => $toPurchasing ? 'Ticket sent to Purchasing' : null,
+                ]);
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Users assigned successfully'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
         }
+    }
 
     public function getUsersByDepartment($departmentId)
     {
@@ -388,6 +406,51 @@ class TicketController extends Controller
             return view('ticket.ticket-form.ggc-form',compact('clinic','user'));
         }
 
+    public function complete($id)
+    {
+        // Server-side check: never trust the hidden button
+        if (auth()->user()->role !== 'purchasing') {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $ticket = Ticket::with('assignees')->findOrFail($id);
+
+        // Assign to specific user (ID 2) instead of all superadmins
+        $assignee = User::where('id', 2)
+            ->where('role', 'superadmin')
+            ->first(['id', 'name']);
+
+        if (!$assignee) {
+            return response()->json(['message' => 'Assignee not found.'], 422);
+        }
+
+        $oldAssignees = $ticket->assignees->pluck('name')->join(', ') ?: 'Unassigned';
+        $newAssignees = $assignee->name;
+
+        // Same pivot columns your taskAssign() uses
+        $syncData = [
+            $assignee->id => [
+                'assigned_at' => now(),
+                'created_at'  => now(),
+                'updated_at'  => now(),
+            ],
+        ];
+
+        DB::transaction(function () use ($ticket, $syncData, $oldAssignees, $newAssignees) {
+            $ticket->assignees()->sync($syncData);
+
+            TicketLog::create([
+                'ticket_id' => $ticket->id,
+                'user_id'   => auth()->id(),
+                'action'    => 'assigned',
+                'old_value' => $oldAssignees,
+                'new_value' => $newAssignees,
+                'remarks'   => 'Completed by Purchasing, sent to ' . $newAssignees,
+            ]);
+        });
+
+        return response()->json(['success' => true]);
+    }
 
 
         public function store(Request $request)

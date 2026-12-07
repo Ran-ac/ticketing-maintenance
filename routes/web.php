@@ -48,6 +48,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/ticket/task-assign', [TicketController::class, 'taskAssign'])->name('task_assign');
         Route::get('/ticket/get-maintenance-users', [TicketController::class, 'get_maintenance_users'])->name('get_maintenance_users');
 
+        Route::post('/ticket/{id}/complete', [TicketController::class, 'complete'])->name('complete');
+
 
         //Ticket form routes
         
